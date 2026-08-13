@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>ResponsiveVoice - Listen Prompt Example</title>
+  <link rel="stylesheet" href="../shared/demo-base.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="../shared/api-key-scaffold.css">
+  <script src="../shared/api-key-scaffold.js"></script>
+</head>
+<body>
+  <a href="../../" class="back-link">&larr; Back to Examples</a>
+  <div class="header">
+    <img src="../../favicon.svg" class="logo" width="32" height="32" alt="ResponsiveVoice logo">
+    <h1>Listen Prompt</h1>
+    <span id="demoBadge" class="demo-badge" hidden>Demo Mode</span>
+  </div>
+  <p class="subtitle">
+    When speech is blocked by the browser's autoplay policy, ResponsiveVoice waits a moment for a
+    natural gesture, then shows a compact "Tap to Listen" button. Any click recovers the blocked
+    speech; after a while the button collapses to an icon.
+  </p>
+
+  <div class="panel">
+    <h2>See it trigger naturally</h2>
+    <p>
+      This page auto-speaks a welcome message on load. In a browser profile without autoplay
+      standing (e.g. a fresh guest window), that speak is blocked and the prompt appears after the
+      grace period. In a profile you use often, the browser may simply allow it — then there is
+      nothing to recover and no prompt is shown.
+    </p>
+    <p id="naturalOutcome" class="outcome">Waiting for the welcome message…</p>
+  </div>
+
+  <div class="panel">
+    <h2>Customize</h2>
+    <p>Changes apply to the next prompt shown. <code>Show prompt</code> previews them instantly.</p>
+    <div class="controls-grid">
+      <label>Label
+        <input type="text" id="optLabel" placeholder="Tap to Listen">
+      </label>
+      <label>Tooltip
+        <input type="text" id="optTooltip" placeholder="Tap to listen to voice playback">
+      </label>
+      <label>Position
+        <select id="optPosition">
+          <option value="bottom" selected>bottom</option>
+          <option value="top">top</option>
+        </select>
+      </label>
+      <label>Offset (px)
+        <input type="number" id="optOffset" value="20" min="0" max="300">
+      </label>
+      <label>Mobile offset (px, &le;520px screens)
+        <input type="number" id="optMobileOffset" value="14" min="0" max="300">
+      </label>
+      <label>Grace window (ms)
+        <input type="number" id="optGrace" value="1500" min="0" step="100">
+      </label>
+      <label>Collapse after (ms)
+        <input type="number" id="optCollapse" value="7000" min="0" step="500">
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="optNoCollapse"> Never collapse
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" id="applyBtn">Apply options</button>
+      <button type="button" id="showBtn">Show prompt</button>
+      <button type="button" id="hideBtn">Hide prompt</button>
+    </div>
+    <pre id="snippet" class="snippet"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Integrator hooks</h2>
+    <p>
+      Beyond options, three hooks give full control: <code>classPrefix</code> swaps every CSS class
+      so your stylesheet takes over, <code>appendTo</code> renders into your own container, and
+      <code>renderPopup</code> replaces the element entirely.
+    </p>
+    <div class="row hooks-row">
+      <label class="checkbox-label">
+        <input type="checkbox" id="hookPrefix"> <code>classPrefix: 'brand'</code> — restyled via this page's CSS
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="hookAppendTo"> <code>appendTo</code> — attach inside the box below (combine with <code>classPrefix</code> to position it there)
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="hookRenderer"> <code>renderPopup</code> — fully custom element with Allow/Deny
+      </label>
+    </div>
+    <div id="appendTarget" class="append-target">appendTo target container</div>
+  </div>
+
+  <div class="panel">
+    <h2>Interaction scenarios</h2>
+    <p>
+      With the prompt visible: clicking <em>the prompt</em> replays the blocked speech; clicking a
+      control that speaks (below) wins over the queued text; clicking anywhere else replays the
+      queued text. Speech starting by any route dismisses the prompt.
+    </p>
+    <div class="row">
+      <input type="text" id="speakText" value="This sentence came from the Speak button.">
+      <button type="button" id="speakBtn">Speak</button>
+      <button type="button" id="cancelBtn" class="button-secondary">Cancel</button>
+    </div>
+  </div>
+
+  <div id="status">Initializing…</div>
+
+  <!-- Load ResponsiveVoice from CDN -->
+  <script src="https://cdn.responsivevoice.org/sdk/latest/responsivevoice.js"></script>
+  <script>
+    const rv = window.responsiveVoice;
+
+    const status = document.getElementById('status');
+    const naturalOutcome = document.getElementById('naturalOutcome');
+    const snippet = document.getElementById('snippet');
+
+    // Report which way the welcome message went in this browser profile:
+    // spoke right away (autoplay allowed) or was blocked and armed the prompt.
+    let outcomeSettled = false;
+    function settleOutcome(text) {
+      if (outcomeSettled) return;
+      outcomeSettled = true;
+      naturalOutcome.textContent = text;
+    }
+    const outcomeWatch = setInterval(() => {
+      if (document.querySelector('.rvListenPrompt, .custom-prompt')) {
+        clearInterval(outcomeWatch);
+        settleOutcome(
+          'Blocked in this profile — the prompt below is live. Any click recovers the welcome message.'
+        );
+      }
+    }, 250);
+    setTimeout(() => {
+      clearInterval(outcomeWatch);
+      settleOutcome('No prompt needed — this profile allowed the welcome message to speak on load.');
+    }, 8000);
+
+    const fields = {
+      label: document.getElementById('optLabel'),
+      tooltip: document.getElementById('optTooltip'),
+      position: document.getElementById('optPosition'),
+      offset: document.getElementById('optOffset'),
+      mobileOffset: document.getElementById('optMobileOffset'),
+      grace: document.getElementById('optGrace'),
+      collapse: document.getElementById('optCollapse'),
+      noCollapse: document.getElementById('optNoCollapse'),
+      hookPrefix: document.getElementById('hookPrefix'),
+      hookAppendTo: document.getElementById('hookAppendTo'),
+      hookRenderer: document.getElementById('hookRenderer'),
+    };
+
+    // renderPopup receives the allow/deny callbacks and returns any element.
+    function brandRenderer(onAllow, onDeny) {
+      const box = document.createElement('div');
+      box.className = 'custom-prompt';
+      box.innerHTML = '<span>&#128266; Enable narration for this article?</span>';
+      const yes = document.createElement('button');
+      yes.type = 'button';
+      yes.textContent = 'Allow';
+      yes.addEventListener('click', onAllow);
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.textContent = 'No thanks';
+      no.className = 'button-secondary';
+      no.addEventListener('click', onDeny);
+      box.append(yes, no);
+      return box;
+    }
+
+    function currentOptions() {
+      const options = {};
+      if (fields.label.value.trim()) options.label = fields.label.value.trim();
+      if (fields.tooltip.value.trim()) options.tooltip = fields.tooltip.value.trim();
+      options.position = fields.position.value;
+      options.offset = Number(fields.offset.value) || 0;
+      options.mobileOffset = Number(fields.mobileOffset.value) || 0;
+      options.gestureGraceMs = Number(fields.grace.value) || 0;
+      options.collapseAfterMs = fields.noCollapse.checked ? null : Number(fields.collapse.value) || 0;
+      options.classPrefix = fields.hookPrefix.checked ? 'brand' : undefined;
+      options.appendTo = fields.hookAppendTo.checked
+        ? document.getElementById('appendTarget')
+        : undefined;
+      options.renderPopup = fields.hookRenderer.checked ? brandRenderer : undefined;
+      return options;
+    }
+
+    function renderSnippet() {
+      const options = currentOptions();
+      const lines = Object.entries(options)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => {
+          if (k === 'appendTo') return `  appendTo: document.getElementById('appendTarget'),`;
+          if (k === 'renderPopup') return `  renderPopup: (onAllow, onDeny) => { /* return your element */ },`;
+          return `  ${k}: ${JSON.stringify(v)},`;
+        });
+      snippet.textContent = `rv.setPermissionPopupOptions({\n${lines.join('\n')}\n});`;
+    }
+
+    function applyOptions() {
+      rv.setPermissionPopupOptions(currentOptions());
+      renderSnippet();
+      status.textContent = 'Options applied — shown on the next prompt.';
+    }
+
+    document.getElementById('applyBtn').addEventListener('click', applyOptions);
+    document.getElementById('showBtn').addEventListener('click', () => {
+      applyOptions();
+      rv.hidePermissionPopup();
+      rv.showPermissionPopup();
+    });
+    document.getElementById('hideBtn').addEventListener('click', () => rv.hidePermissionPopup());
+    Object.values(fields).forEach((el) => el.addEventListener('input', renderSnippet));
+    renderSnippet();
+
+    document.getElementById('speakBtn').addEventListener('click', () => {
+      const text = document.getElementById('speakText').value.trim();
+      if (text) rv.speak(text);
+    });
+    document.getElementById('cancelBtn').addEventListener('click', () => rv.cancel());
+
+    rv.addEventListener('OnReady', () => {
+      document.getElementById('demoBadge').hidden = !rv.isDemoMode();
+      status.textContent = 'Ready.';
+    });
+    rv.addEventListener('OnStart', () => {
+      settleOutcome('This profile allowed the welcome message to speak on load — no prompt needed.');
+      status.textContent = 'Speaking…';
+    });
+    rv.addEventListener('OnEnd', () => { status.textContent = 'Finished speaking.'; });
+    rv.addEventListener('OnError', (e) => {
+      status.textContent = `Error: ${e.error?.message || 'Unknown error'}`;
+    });
+
+    rv.init({
+      // Get a free API key at https://responsivevoice.org/register
+      // apiKey: 'YOUR_RESPONSIVEVOICE_API_KEY',
+      // Auto-speaks without a gesture, so blocked profiles trigger the prompt.
+      features: {
+        welcomeMessage: { enabled: true, text: 'Welcome! This is the listen prompt example.' },
+      },
+    }).catch((err) => {
+      status.textContent = `Failed to initialize: ${err.message}`;
+    });
+  </script>
+</body>
+</html>
