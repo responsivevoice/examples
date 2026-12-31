@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@responsivevoice/api-client": "^2.0.5",
-    "@responsivevoice/core": "^2.2.0"
+    "@responsivevoice/core": "^2.2.1"
   },
   "devDependencies": {
     "dotenv": "^17.4.2",
